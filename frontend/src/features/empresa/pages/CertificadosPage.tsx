@@ -114,7 +114,7 @@ export function CertificadosPage() {
     <div className="flex flex-col gap-4">
       {error && <p className="text-sm text-eco-danger">{error}</p>}
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="flex flex-col gap-6">
         <section>
           <h2 className="text-sm font-semibold text-eco-ink">Certificados</h2>
           <p className="mb-3 mt-0.5 text-xs text-eco-ink2">
