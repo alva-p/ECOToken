@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Check, Copy } from 'lucide-react';
 import { fechaAR } from '@/lib/fecha';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -61,6 +62,39 @@ export function CertificadosPage() {
     }
   }
 
+  // E6-HU04: enlace público de verificación, visible y copiable.
+  const [copiado, setCopiado] = useState<string | null>(null);
+  const enlace = (c: MiCertificado) => {
+    const url = `${window.location.origin}/verificar/${c.hashVerificacion}`;
+    return (
+      <span key={`v-${c.id}`} className="inline-flex items-center gap-1.5">
+        <a
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          title={url}
+          className="font-mono text-xs text-eco-org underline"
+        >
+          {c.hashVerificacion.slice(0, 10)}…
+        </a>
+        <button
+          type="button"
+          aria-label="Copiar enlace de verificación"
+          title="Copiar enlace de verificación"
+          className="text-eco-ink2 hover:text-eco-org"
+          onClick={() =>
+            navigator.clipboard?.writeText(url).then(() => {
+              setCopiado(c.id);
+              setTimeout(() => setCopiado(null), 2000);
+            })
+          }
+        >
+          {copiado === c.id ? <Check size={14} /> : <Copy size={14} />}
+        </button>
+      </span>
+    );
+  };
+
   const boton = (tipo: 'certificado' | 'reporte', c: MiCertificado) => (
     <Button
       key={c.id}
@@ -94,6 +128,7 @@ export function CertificadosPage() {
                 { label: 'Posición', align: 'right' },
                 { label: 'Kg reciclados', align: 'right' },
                 { label: 'CO₂ evitado', align: 'right' },
+                { label: 'Verificación' },
                 { label: '' },
               ]}
               rows={data.map((c) => ({
@@ -102,6 +137,7 @@ export function CertificadosPage() {
                   `#${c.posicion}`,
                   `${c.kgReciclados.toLocaleString('es-AR')} kg`,
                   `${c.co2Evitado.toLocaleString('es-AR')} kg`,
+                  enlace(c),
                   boton('certificado', c),
                 ],
               }))}
