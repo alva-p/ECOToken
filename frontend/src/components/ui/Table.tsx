@@ -10,6 +10,7 @@ interface TableColumn {
 
 interface TableRow {
   cells: ReactNode[];
+  destacada?: boolean;
 }
 
 interface TableProps {
@@ -47,7 +48,10 @@ export function Table({
           rows.map((row, i) => (
             <div
               key={i}
-              className="flex items-center border-t border-eco-border px-4 py-3 text-sm text-eco-ink"
+              className={cx(
+                'flex items-center border-t border-eco-border px-4 py-3 text-sm text-eco-ink',
+                row.destacada && 'bg-eco-org-soft font-semibold',
+              )}
             >
               {row.cells.map((cell, j) => (
                 <div

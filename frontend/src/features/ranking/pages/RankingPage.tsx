@@ -149,7 +149,7 @@ export function RankingContenido({ enPanel = false }: { enPanel?: boolean }) {
   useEffect(() => {
     if (
       !enPanel ||
-      !cerrado ||
+      (!cerrado && !enCurso) ||
       objetivoMes === undefined ||
       objetivoAnio === undefined
     ) {
@@ -164,7 +164,7 @@ export function RankingContenido({ enPanel = false }: { enPanel?: boolean }) {
     return () => {
       vigente = false;
     };
-  }, [enPanel, cerrado, objetivoMes, objetivoAnio]);
+  }, [enPanel, cerrado, enCurso, objetivoMes, objetivoAnio]);
 
   const filas = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
@@ -307,7 +307,10 @@ export function RankingContenido({ enPanel = false }: { enPanel?: boolean }) {
           )}
           {enPanel && mia && (
             <>
-              <MiPosicion datos={mia} periodo={etiquetaPeriodo(ranking)} />
+              <MiPosicion
+                datos={mia}
+                periodo={`${etiquetaPeriodo(ranking)}${enCurso ? ' (provisorio)' : ''}`}
+              />
               <div className="border-t border-eco-border pt-8">
                 <SubtituloSeccion
                   titulo="Ranking general"
@@ -390,6 +393,8 @@ export function RankingContenido({ enPanel = false }: { enPanel?: boolean }) {
                     { label: 'Tendencia', align: 'right', width: '5rem' },
                   ]}
                   rows={visibles.map((f) => ({
+                    // E6-HU03: la fila de la empresa logueada va destacada.
+                    destacada: enPanel && mia?.posicion === f.posicion,
                     cells: [
                       <span
                         key="p"

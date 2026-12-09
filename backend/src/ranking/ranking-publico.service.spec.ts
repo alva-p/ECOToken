@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { RankingPublicoService } from './ranking-publico.service';
 import { RankingPublicoRepository } from './repository/ranking-publico.repository';
+import { partesArt } from '../common/helpers/fecha-art.helper';
 
 describe('RankingPublicoService (E7-HU03)', () => {
   let service: RankingPublicoService;
@@ -18,6 +19,7 @@ describe('RankingPublicoService (E7-HU03)', () => {
     certificadosPorEmpresa: jest.Mock;
     co2PorEmpresa: jest.Mock;
     mesesCerrados: jest.Mock;
+    empresasConAportes: jest.Mock;
   };
 
   const cierre = new Date('2026-09-01T00:00:00Z');
@@ -38,6 +40,7 @@ describe('RankingPublicoService (E7-HU03)', () => {
       certificadosPorEmpresa: jest.fn().mockResolvedValue([]),
       co2PorEmpresa: jest.fn().mockResolvedValue([]),
       mesesCerrados: jest.fn().mockResolvedValue([]),
+      empresasConAportes: jest.fn().mockResolvedValue([]),
     };
 
     const moduleRef = await Test.createTestingModule({
@@ -319,6 +322,34 @@ describe('RankingPublicoService (E7-HU03)', () => {
 
       expect(r.posicion).toBe(1);
       expect(r.puntosParaSubir).toBeNull();
+    });
+
+    it('el mes en curso sin cierre usa el ranking provisorio', async () => {
+      const hoy = partesArt();
+      repository.snapshotCerrado.mockResolvedValue(null);
+      repository.empresasConAportes.mockResolvedValue(['e1', 'e2', 'e3']);
+
+      const r = await service.miPosicion('e3', hoy.mes, hoy.anio);
+
+      expect(repository.empresasConAportes).toHaveBeenCalledWith(
+        hoy.mes,
+        hoy.anio,
+      );
+      expect(r).toMatchObject({ participa: true, posicion: 2 });
+      expect(r.evolucion.at(-1)).toEqual({
+        mes: hoy.mes,
+        anio: hoy.anio,
+        kg: 120,
+        posicion: 2,
+      });
+    });
+
+    it('un mes pasado sin cierre sigue siendo 404', async () => {
+      repository.snapshotCerrado.mockResolvedValue(null);
+
+      await expect(service.miPosicion('e3', 1, 2020)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
     });
 
     it('una empresa sin aportes ese mes no participa', async () => {

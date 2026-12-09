@@ -50,6 +50,21 @@ export class RankingPublicoRepository {
   }
 
   /** Kg y tokens del mes/año por empresa, acotado a las empresas del snapshot. */
+  /**
+   * Empresas con tokens acuñados en el mes (aún sin cierre): mismo criterio
+   * que el ranking provisorio (`RankingRepository.findIngresosDelMes`).
+   */
+  async empresasConAportes(mes: number, anio: number) {
+    const grupos = await this.prisma.ingresoMaterial.groupBy({
+      by: ['empresaId'],
+      where: {
+        fechaIngreso: rangoMesArt(mes, anio),
+        tokensAcumulados: { gt: 0 },
+      },
+    });
+    return grupos.map((g) => g.empresaId);
+  }
+
   async totalesPorEmpresa(mes: number, anio: number, empresaIds: string[]) {
     if (empresaIds.length === 0) return [];
     const grupos = await this.prisma.ingresoMaterial.groupBy({
