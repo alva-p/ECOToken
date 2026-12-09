@@ -1,0 +1,105 @@
+# Ambiente E2E aislado (E11-HU01): Postgres efímero + nodo anvil con el contrato
+# recién desplegado + backend y frontend construidos con los Dockerfiles de infra/.
+# Uso: ver e2e/README.md. Todo lo de acá es de prueba (claves públicas de anvil).
+name: ecotoken-e2e
+
+x-anvil: &anvil-key
+  # Cuenta 0 de anvil (mnemónico público de pruebas): admin y minter del contrato.
+  ANVIL_ADDRESS: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
+  ANVIL_KEY: "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ecotoken
+      POSTGRES_PASSWORD: ecotoken
+      POSTGRES_DB: ecotoken
+    tmpfs: /var/lib/postgresql/data # cada corrida arranca de cero
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ecotoken -d ecotoken"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  anvil:
+    image: ghcr.io/foundry-rs/foundry:stable
+    entrypoint: ["anvil", "--host", "0.0.0.0"]
+    healthcheck:
+      test: ["CMD", "cast", "block-number", "--rpc-url", "http://localhost:8545"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  # Despliega ECOToken (proxy UUPS) con DeployECOToken.s.sol y le da
+  # VALIDATOR_ROLE a la wallet de la cooperativa del seed. Anvil arranca vacío,
+  # así que las direcciones son deterministas (nonce 0 = impl, 1 = proxy).
+  deployer:
+    image: ghcr.io/foundry-rs/foundry:stable
+    depends_on:
+      anvil:
+        condition: service_healthy
+    environment:
+      <<: *anvil-key
+      RPC: http://anvil:8545
+      PROXY: "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512"
+      COOP_WALLET: "0x111111111111111111111111111111111111111a" # backend/prisma/seed.ts
+    volumes:
+      - ../contracts:/contracts:ro
+    entrypoint: ["sh", "-ec"]
+    command:
+      - |
+        cp -r /contracts /tmp/c && cd /tmp/c
+        ADMIN_ADDRESS=$$ANVIL_ADDRESS MINTER_ADDRESS=$$ANVIL_ADDRESS \
+          forge script script/DeployECOToken.s.sol --rpc-url $$RPC --private-key $$ANVIL_KEY --broadcast
+        test "$$(cast code $$PROXY --rpc-url $$RPC)" != "0x"
+        cast send $$PROXY "grantRole(bytes32,address)" "$$(cast keccak VALIDATOR_ROLE)" $$COOP_WALLET \
+          --rpc-url $$RPC --private-key $$ANVIL_KEY
+
+  backend:
+    build:
+      context: ../backend
+      dockerfile: ../infra/docker/backend.Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      deployer:
+        condition: service_completed_successfully
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgresql://ecotoken:ecotoken@postgres:5432/ecotoken?schema=public
+      CORS_ORIGIN: http://localhost:8080
+      JWT_SECRET: e2e-jwt-secret
+      SEPOLIA_RPC_URL: http://anvil:8545
+      ECOTOKEN_CONTRACT_ADDRESS: "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512"
+      ADMIN_PRIVATE_KEY: "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
+      MINTER_PRIVATE_KEY: "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
+      WALLET_ENCRYPTION_KEY: e2e-wallet-encryption-key
+    # El seed crea los usuarios de prueba solo fuera de producción.
+    command:
+      [
+        "sh",
+        "-c",
+        "npx prisma migrate deploy && NODE_ENV=development node dist/prisma/seed.js && node dist/src/main",
+      ]
+    ports:
+      - "3100:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: ../infra/docker/frontend.Dockerfile
+      additional_contexts:
+        docker: ../infra/docker
+      args:
+        VITE_API_URL: http://localhost:3100 # lo resuelve el navegador de Playwright
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "8080:80"
