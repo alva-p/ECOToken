@@ -87,6 +87,7 @@ test('registro → ingreso de material → mint → saldo', async ({
   await page.getByLabel('Contraseña nueva', { exact: true }).fill(nueva);
   await page.getByLabel('Repetí la contraseña nueva').fill(nueva);
   await page.getByRole('button', { name: 'Guardar contraseña' }).click();
+  await expect(page.getByText('Elegí tu contraseña')).toBeHidden();
   await expect(page).toHaveURL(/\/empresa/);
 
   const saldo = page
