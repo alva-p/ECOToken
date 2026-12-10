@@ -66,11 +66,12 @@ abre puertos en el router.
    sudo systemctl daemon-reload && sudo systemctl enable --now ecotoken-actualizar.timer
    ```
 7. **Backup diario** (cron del usuario): `0 3 * * * ~/Proyectos/ECOToken/infra/deploy/homelab/backup.sh`
-   **Actividad de demo** (cron del usuario): cada 3 días carga entre 6 y 12 entregas al azar,
-   acuñadas en Sepolia por el mismo camino que la app, para que el demo muestre movimiento aunque
-   nadie lo use (`--aleatorio` de `backend/scripts/cargar-aportes-reales.ts`, sin empresas QA/E2E/Demo):
+   **Actividad de demo** (cron del usuario): carga entre 6 y 12 entregas al azar, acuñadas en
+   Sepolia por el mismo camino que la app, para que el demo muestre movimiento aunque nadie lo use
+   (`--aleatorio` de `backend/scripts/cargar-aportes-reales.ts`, sin empresas QA/E2E/Demo). El cron
+   es diario, pero `aportes-demo.sh` solo corre con intervalos de 3, 4 y 2 días (ciclo de 9):
    ```
-   0 11 */3 * * docker exec ecotoken-develop-backend-1 node dist/scripts/cargar-aportes-reales.js --aleatorio --ejecutar >> /home/alva/backups/ecotoken/aportes-demo.log 2>&1
+   0 11 * * * ~/Proyectos/ECOToken/infra/deploy/homelab/aportes-demo.sh >> /home/alva/backups/ecotoken/aportes-demo.log 2>&1
    ```
    Para pausarlo, comentar la línea con `crontab -e`.
 8. **Vercel**: en el proyecto, variable `VITE_API_URL=/api` (Production y Preview) y volver a
