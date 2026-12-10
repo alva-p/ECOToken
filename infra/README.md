@@ -253,6 +253,6 @@ este documento. Anotar el resultado y corregir el documento si algún paso no al
 | Fecha | Integrante | Sección | Resultado | Observaciones / correcciones |
 |---|---|---|---|---|
 | 09/12/2026 | Pineda Álvaro (autor) | §4 Local, §5.1 anvil, e2e | OK | Arreglados en esta misma HU: faltaba OpenSSL en el compose y `BACKEND_PORT` rompía el puerto interno |
-| | | §4 Local con Docker | | |
-| | | §5 Contratos (anvil y build/test) | | |
-| | | §6 / §7 (lectura y verificación de los ambientes desplegados) | | |
+| 09/12/2026 | Rojas Pessuto Tobías | §4 Local con Docker | OK | Compose, seed y login siguiendo los pasos, sin correcciones |
+| 09/12/2026 | Rojas Pessuto Tobías | §5 Contratos (anvil y build/test) | OK | Sin correcciones |
+| 09/12/2026 | Rojas Pessuto Tobías | §6 / §7 (lectura y verificación de los ambientes desplegados) | OK | Sin correcciones |
