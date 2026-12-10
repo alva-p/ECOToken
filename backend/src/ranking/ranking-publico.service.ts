@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { RankingPublicoRepository } from './repository/ranking-publico.repository';
 import { rutaLogo } from './logo.util';
+import { partesArt } from '../common/helpers/fecha-art.helper';
 
 export interface PeriodoCerrado {
   mes: number;
@@ -229,7 +230,8 @@ export class RankingPublicoService {
 
   /**
    * Dónde está la empresa logueada en el ranking cerrado del período (o el
-   * último), con sus números y su evolución. Solo expone datos propios.
+   * último), o en el provisorio si el período es el mes en curso, con sus
+   * números y su evolución. Solo expone datos propios.
    */
   async miPosicion(
     empresaId: string | null,
@@ -243,13 +245,19 @@ export class RankingPublicoService {
     }
     const { mes, anio } = await this.resolverPeriodo(mesPedido, anioPedido);
     const snapshot = await this.repository.snapshotCerrado(mes, anio);
-    if (!snapshot) {
+    // E6-HU03: el mes en curso (sin cierre) se responde con el ranking provisorio.
+    const hoy = partesArt();
+    const enCurso = !snapshot && mes === hoy.mes && anio === hoy.anio;
+    if (!snapshot && !enCurso) {
       throw new NotFoundException(
         `El ranking de ${mes}/${anio} no está cerrado.`,
       );
     }
+    const empresaIds =
+      snapshot?.empresaIds ??
+      (await this.repository.empresasConAportes(mes, anio));
 
-    const filas = await this.armarFilas(mes, anio, snapshot.empresaIds);
+    const filas = await this.armarFilas(mes, anio, empresaIds);
     const idx = filas.findIndex((f) => f.empresaId === empresaId);
     const yo = filas[idx];
 
@@ -272,6 +280,16 @@ export class RankingPublicoService {
         };
       }),
     );
+
+    // El mes en curso no está entre los cerrados: se suma al final de la serie.
+    if (enCurso) {
+      evolucion.push({
+        mes,
+        anio,
+        kg: yo?.kgReciclados ?? 0,
+        posicion: yo?.posicion ?? null,
+      });
+    }
 
     const base = { mes, anio, totalEmpresas: filas.length, evolucion };
     if (!yo) {
