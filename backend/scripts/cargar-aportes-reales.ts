@@ -22,17 +22,30 @@ import { asegurarBilleteraCustodial } from './billetera-propia';
  * si ya hay aportes de las últimas 24 h, `--ejecutar` se niega para no repetir
  * la carga; `--forzar` lo permite igual.
  *
+ * Con `--aleatorio` carga en cambio entre 6 y 12 aportes al azar (empresa,
+ * cooperativa, material y kg), sin las empresas de prueba (QA/E2E/Demo) y sin el
+ * freno de las 24 h: es el modo que corre el cron del homelab cada 3 días para
+ * que el demo tenga actividad continua (ver infra/deploy/homelab/README.md).
+ *
  * Uso:
  *   npm run ingresos:cargar-reales                 # solo muestra el plan
  *   npm run ingresos:cargar-reales -- --ejecutar   # registra y acuña de verdad
+ *   npm run ingresos:cargar-reales -- --aleatorio --ejecutar
  */
 const APORTES_POR_EMPRESA = 2;
 const PESOS_KG = [12, 35, 8, 50, 20, 15, 42, 27, 9, 60, 18, 31];
 const ESPERA_MAXIMA_MS = 5 * 60_000;
+// ponytail: filtro por nombre; un flag `esPrueba` en Empresa si esto crece.
+const EMPRESA_DE_PRUEBA = /\b(QA|E2E|Demo)\b/i;
+
+const azar = (min: number, max: number) =>
+  min + Math.floor(Math.random() * (max - min + 1));
+const elegir = <T>(xs: T[]) => xs[azar(0, xs.length - 1)];
 
 async function main() {
   const ejecutar = process.argv.includes('--ejecutar');
   const forzar = process.argv.includes('--forzar');
+  const aleatorio = process.argv.includes('--aleatorio');
   const app = await NestFactory.createApplicationContext(AppModule, {
     logger: ['warn', 'error'],
   });
@@ -76,17 +89,39 @@ async function main() {
     }
 
     // Plan: [empresa, cooperativa, material, kg]
-    const plan = empresas.flatMap((empresa, i) =>
-      Array.from({ length: APORTES_POR_EMPRESA }, (_, k) => {
-        const n = i * APORTES_POR_EMPRESA + k;
-        return {
-          empresa,
-          cooperativa: cooperativas[(i + k) % cooperativas.length],
-          material: materiales[n % materiales.length],
-          kg: PESOS_KG[n % PESOS_KG.length],
-        };
-      }),
+    const reales = empresas.filter(
+      (e) => !EMPRESA_DE_PRUEBA.test(e.razonSocial),
     );
+    if (aleatorio && !reales.length) {
+      throw new Error(
+        'No hay empresas reales (fuera de QA/E2E/Demo) con usuario.',
+      );
+    }
+    const plan = aleatorio
+      ? Array.from({ length: azar(6, 12) }, () => {
+          const empresa = elegir(reales);
+          // Que una cooperativa no le entregue a la empresa homónima.
+          const coops = cooperativas.filter(
+            (c) => c.razonSocial !== empresa.razonSocial,
+          );
+          return {
+            empresa,
+            cooperativa: elegir(coops.length ? coops : cooperativas),
+            material: elegir(materiales),
+            kg: azar(5, 60),
+          };
+        })
+      : empresas.flatMap((empresa, i) =>
+          Array.from({ length: APORTES_POR_EMPRESA }, (_, k) => {
+            const n = i * APORTES_POR_EMPRESA + k;
+            return {
+              empresa,
+              cooperativa: cooperativas[(i + k) % cooperativas.length],
+              material: materiales[n % materiales.length],
+              kg: PESOS_KG[n % PESOS_KG.length],
+            };
+          }),
+        );
 
     // Cooperativas sin VALIDATOR_ROLE on-chain: se les otorga (si no, el
     // registro lo rechazaría).
@@ -118,7 +153,7 @@ async function main() {
     const recientes = await prisma.ingresoMaterial.count({
       where: { fechaIngreso: { gte: new Date(Date.now() - 24 * 3600_000) } },
     });
-    if (recientes > 0 && !forzar) {
+    if (recientes > 0 && !forzar && !aleatorio) {
       throw new Error(
         `Ya hay ${recientes} aportes de las últimas 24 h: ejecutar de nuevo repetiría la carga. Usá --forzar si es a propósito.`,
       );

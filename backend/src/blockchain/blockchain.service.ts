@@ -90,7 +90,11 @@ export class BlockchainService {
     // inválido (p. ej. los placeholders `0x...` de .env.example) no debe tirar
     // abajo el arranque de la app; simplemente deja la integración deshabilitada.
     try {
-      const provider = new JsonRpcProvider(rpcUrl);
+      // cacheTimeout -1: ethers comparte 250 ms las llamadas idénticas, y dos
+      // acuñaciones seguidas recibían el mismo eth_getTransactionCount (nonce).
+      const provider = new JsonRpcProvider(rpcUrl, undefined, {
+        cacheTimeout: -1,
+      });
       this.contract = new Contract(
         contractAddress,
         ECOTOKEN_ABI,
