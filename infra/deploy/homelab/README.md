@@ -66,6 +66,13 @@ abre puertos en el router.
    sudo systemctl daemon-reload && sudo systemctl enable --now ecotoken-actualizar.timer
    ```
 7. **Backup diario** (cron del usuario): `0 3 * * * ~/Proyectos/ECOToken/infra/deploy/homelab/backup.sh`
+   **Actividad de demo** (cron del usuario): cada 3 días carga entre 6 y 12 entregas al azar,
+   acuñadas en Sepolia por el mismo camino que la app, para que el demo muestre movimiento aunque
+   nadie lo use (`--aleatorio` de `backend/scripts/cargar-aportes-reales.ts`, sin empresas QA/E2E/Demo):
+   ```
+   0 11 */3 * * docker exec ecotoken-develop-backend-1 node dist/scripts/cargar-aportes-reales.js --aleatorio --ejecutar >> /home/alva/backups/ecotoken/aportes-demo.log 2>&1
+   ```
+   Para pausarlo, comentar la línea con `crontab -e`.
 8. **Vercel**: en el proyecto, variable `VITE_API_URL=/api` (Production y Preview) y volver a
    desplegar. El `rewrite` ya está en `frontend/vercel.json`.
 
