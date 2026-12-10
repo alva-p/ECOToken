@@ -62,6 +62,9 @@ cp .env.example .env
 
 # 2) Levantar la infraestructura completa con un solo comando
 docker compose up -d
+
+# 3) Datos iniciales y usuarios de prueba (admin@ecotoken.test / admin1234)
+docker compose exec backend npx prisma db seed
 ```
 
 Esto levanta:
@@ -82,6 +85,8 @@ docker compose down
 ```
 
 > Si querés trabajar solo con la base de datos desde el host, podés seguir usando `docker compose up -d postgres`.
+
+Despliegue (homelab, Vercel, contratos en Sepolia), variables de entorno y problemas frecuentes: [`infra/README.md`](infra/README.md). Tests end-to-end: [`e2e/README.md`](e2e/README.md).
 
 ## Estrategia de ramas
 
