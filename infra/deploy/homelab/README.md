@@ -44,8 +44,12 @@ abre puertos en el router.
    ```
    El contenedor aplica las migraciones solo al arrancar.
 4. **Datos de demo (opcional)**:
+   La imagen de runtime no trae npm ni dependencias de desarrollo, así que corre en un contenedor aparte
+   sobre la red de compose (desde esta carpeta):
    ```bash
-   docker compose exec backend npx ts-node prisma/seed-demo.ts
+   docker run --rm --network ecotoken-develop_default -v "$PWD/../../../backend":/src:ro \
+     -e DATABASE_URL="$(docker inspect ecotoken-develop-backend-1 --format '{{range .Config.Env}}{{println .}}{{end}}' | sed -n 's/^DATABASE_URL=//p')" \
+     node:22-alpine sh -c 'cp -r /src /app && cd /app && apk add -q openssl && npm ci && npx prisma generate && npx ts-node prisma/seed-demo.ts'
    ```
 5. **Túnel de Cloudflare**: agregar en `/etc/cloudflared/config.yml`, antes de la regla final
    `http_status:404`:
